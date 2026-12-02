@@ -43,7 +43,7 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
 
 На этом Mac генерация с локальной конфигурацией завершилась успешно. Файл проекта — `Telegram/Telegram.xcodeproj/project.pbxproj`, лог — `~/Library/Logs/TelePost/generate-device.log`.
 
-В Xcode откройте `Telegram/Telegram.xcodeproj`. Выберите схему `Telegram`, Team и физический iPhone. Разрешите Xcode зарегистрировать идентификатор приложения и создать профиль при запросе. Проверены один действительный сертификат Apple Development, сопряжённый iPhone 15 Pro и включённый Developer Mode. Доступ команды к provisioning и полноценная подпись пока не подтверждены. При необходимости авторизуйтесь в Xcode → Settings → Accounts и выберите Apple Developer Team с правами на подпись для iPhone.
+В Xcode откройте `Telegram/Telegram.xcodeproj`. Выберите схему `Telegram`, Team и физический iPhone. Разрешите Xcode зарегистрировать идентификатор приложения и создать профиль при запросе. Проверены действительный сертификат Apple Development, сопряжённый iPhone 15 Pro и включённый Developer Mode. Xcode создал профиль разработки с точным идентификатором TelePost, разрешением на этот iPhone и требуемой группой приложения. При необходимости авторизуйтесь в Xcode → Settings → Accounts и выберите Apple Developer Team с правами на подпись для iPhone.
 
 Команда для Debug-сборки из терминала использует UDID из `xcrun devicectl list devices` и ограничивает параллелизм Xcode двумя задачами. Перед CLI-сборкой закройте автоматически открытый проект в графическом Xcode. На Mac с 8 ГиБ его параллельная индексация создала сильную нагрузку на swap.
 
