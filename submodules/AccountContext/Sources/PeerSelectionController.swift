@@ -43,6 +43,7 @@ public struct ChatListNodePeersFilter: OptionSet {
     /// The chat list draws its chats as the main chat list does, with their last message, date and unread badge
     /// (the forward picker; its topic lists keep their rows).
     public static let displayChatListRows = ChatListNodePeersFilter(rawValue: 1 << 20)
+    public static let onlyBroadcastDestinations = ChatListNodePeersFilter(rawValue: 1 << 21)
 
     public static let includeSelf = ChatListNodePeersFilter(rawValue: 1 << 7)
 }
@@ -98,6 +99,7 @@ public final class PeerSelectionControllerParams {
     public let hasCreation: Bool
     public let immediatelySwitchToContacts: Bool
     public let immediatelyActivateMultipleSelection: Bool
+    public let scheduledForwarding: Bool
     public let suggestedPeers: [EnginePeer]
     /// A channel offered first, under its own "Direct Messages" header: choosing it selects `monoforum`, the
     /// channel's direct-messages chat.
@@ -129,7 +131,8 @@ public final class PeerSelectionControllerParams {
         immediatelyActivateMultipleSelection: Bool = false,
         suggestedPeers: [EnginePeer] = [],
         channelDirectMessages: (channel: EnginePeer, monoforum: EnginePeer)? = nil,
-        excludedPeerIds: Set<EnginePeer.Id> = []
+        excludedPeerIds: Set<EnginePeer.Id> = [],
+        scheduledForwarding: Bool = false
     ) {
         self.context = context
         self.updatedPresentationData = updatedPresentationData
@@ -153,6 +156,7 @@ public final class PeerSelectionControllerParams {
         self.hasCreation = hasCreation
         self.immediatelySwitchToContacts = immediatelySwitchToContacts
         self.immediatelyActivateMultipleSelection = immediatelyActivateMultipleSelection
+        self.scheduledForwarding = scheduledForwarding
         self.suggestedPeers = suggestedPeers
         self.channelDirectMessages = channelDirectMessages
         self.excludedPeerIds = excludedPeerIds
@@ -171,6 +175,7 @@ public protocol PeerSelectionController: ViewController {
     var multiplePeersSelected: (([EnginePeer], [EnginePeer.Id: EnginePeer], NSAttributedString, AttachmentTextInputPanelSendMode, ChatInterfaceForwardOptionsState?, ChatSendMessageActionSheetController.SendParameters?) -> Void)? { get set }
     var inProgress: Bool { get set }
     var customDismiss: (() -> Void)? { get set }
+    var selectedForwardMessageIds: [EngineMessage.Id]? { get }
 }
 
 public enum SelectivePrivacySettingsKind {

@@ -73,6 +73,7 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
     private let hasCreation: Bool
     let immediatelySwitchToContacts: Bool
     let immediatelyActivateMultipleSelection: Bool
+    let scheduledForwarding: Bool
     
     override public var _presentedInModal: Bool {
         get {
@@ -121,6 +122,7 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
         self.hasCreation = params.hasCreation
         self.immediatelySwitchToContacts = params.immediatelySwitchToContacts
         self.immediatelyActivateMultipleSelection = params.immediatelyActivateMultipleSelection
+        self.scheduledForwarding = params.scheduledForwarding
         self.multipleSelectionLimit = params.multipleSelectionLimit
         var topPeers: [ChatListNodeTopPeer] = []
         if let (channel, monoforum) = params.channelDirectMessages {
@@ -159,7 +161,12 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
             }
         }
         
-        if let maxCount = params.multipleSelectionLimit {
+        if params.scheduledForwarding {
+            let titleView = CounterControllerTitleView(theme: self.presentationData.theme)
+            titleView.title = CounterControllerTitle(title: self.customTitle ?? self.presentationData.strings.Conversation_ForwardTitle, counter: "0")
+            self.titleView = titleView
+            self.navigationItem.titleView = titleView
+        } else if let maxCount = params.multipleSelectionLimit {
             self.titleView = CounterControllerTitleView(theme: self.presentationData.theme)
             self.titleView?.title = CounterControllerTitle(title: self.customTitle ?? self.presentationData.strings.Conversation_ForwardTitle, counter: "0/\(maxCount)")
             self.navigationItem.titleView = self.titleView
@@ -273,6 +280,19 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
         self.title = self.customTitle ?? self.presentationData.strings.Conversation_ForwardTitle
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
         self.peerSelectionNode.updatePresentationData(self.presentationData)
+        if self.scheduledForwarding {
+            self.titleView?.theme = self.presentationData.theme
+        }
+    }
+
+    public var selectedForwardMessageIds: [EngineMessage.Id]? {
+        return self.isNodeLoaded ? self.peerSelectionNode.selectedForwardMessageIds : nil
+    }
+
+    func updateScheduledForwardingCount(_ count: Int) {
+        if self.scheduledForwarding, let titleView = self.titleView {
+            titleView.title = CounterControllerTitle(title: titleView.title.title, counter: "\(count)")
+        }
     }
 
     /// The bar takes the pinned chats' colour while they are under it, as the chat list's header does

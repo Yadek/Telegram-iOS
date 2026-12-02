@@ -583,7 +583,7 @@ final class ChatSendMessageContextScreenComponent: Component {
             
             switch component.params {
             case let.sendMessage(sendMessage):
-                if !reminders {
+                if !reminders && !sendMessage.scheduleOnly {
                     items.append(.action(ContextMenuActionItem(
                         id: AnyHashable("silent"),
                         text: environment.strings.Conversation_SendMessage_SendSilently,

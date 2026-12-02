@@ -2610,6 +2610,12 @@ public final class ChatListNode: ListViewImpl {
                             }
                         }
                         
+                        if filter.contains(.onlyBroadcastDestinations) {
+                            guard let mainPeer = peer.chatMainPeer, canScheduleBroadcastForward(to: mainPeer) else {
+                                return false
+                            }
+                        }
+
                         if filter.contains(.onlyWriteable) && filter.contains(.excludeDisabled) {
                             if let peer = peer.peers[peer.peerId] {
                                 if !isIncludedCommunityContainer(peer, filter: filter) && !canSendMessagesToPeer(peer) {

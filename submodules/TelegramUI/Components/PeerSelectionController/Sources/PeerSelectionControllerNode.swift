@@ -370,7 +370,9 @@ final class PeerSelectionControllerNode: ASDisplayNode {
             }
             if case .empty(false, _) = state, let (layout, navigationBarHeight, actualNavigationBarHeight) = strongSelf.containerLayout {
                 strongSelf.isEmpty = true
-                strongSelf.controller?.navigationBar?.setContentNode(nil, animated: false)
+                if strongSelf.controller?.scheduledForwarding != true {
+                    strongSelf.controller?.navigationBar?.setContentNode(nil, animated: false)
+                }
                 strongSelf.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, actualNavigationBarHeight: actualNavigationBarHeight, transition: .immediate)
             }
         }
@@ -479,6 +481,7 @@ final class PeerSelectionControllerNode: ASDisplayNode {
             }
 
             let accountPeerId = strongSelf.context.account.peerId
+            let scheduledForwarding = strongSelf.controller?.scheduledForwarding == true
             let items = combineLatest(forwardOptions, strongSelf.context.account.postbox.messagesAtIds(messageIds), messagesCount)
             |> map { [chatController] forwardOptions, messages, messagesCount -> [ContextMenuItem] in
                 var items: [ContextMenuItem] = []
@@ -608,7 +611,13 @@ final class PeerSelectionControllerNode: ASDisplayNode {
                     }
                 }
 
-                items.append(.action(ContextMenuActionItem(text: messagesCount == 1 ? presentationData.strings.Conversation_ForwardOptions_SendMessage : presentationData.strings.Conversation_ForwardOptions_SendMessages, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Resend"), color: theme.contextMenu.primaryColor) }, action: { [weak self, weak chatController] c, f in
+                let sendTitle: String
+                if scheduledForwarding {
+                    sendTitle = presentationData.strings.Conversation_SendMessage_ScheduleMessage
+                } else {
+                    sendTitle = messagesCount == 1 ? presentationData.strings.Conversation_ForwardOptions_SendMessage : presentationData.strings.Conversation_ForwardOptions_SendMessages
+                }
+                items.append(.action(ContextMenuActionItem(text: sendTitle, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Resend"), color: theme.contextMenu.primaryColor) }, action: { [weak self, weak chatController] c, f in
                     guard let strongSelf = self else {
                         return
                     }
@@ -804,7 +813,8 @@ final class PeerSelectionControllerNode: ASDisplayNode {
                         currentPrice: nil,
                         hasTimers: false,
                         sendPaidMessageStars: nil,
-                        isMonoforum: false
+                        isMonoforum: false,
+                        scheduleOnly: strongSelf.controller?.scheduledForwarding == true
                     )),
                     hasEntityKeyboard: hasEntityKeyboard,
                     gesture: gesture,
@@ -972,11 +982,15 @@ final class PeerSelectionControllerNode: ASDisplayNode {
         }
     }
 
+    var selectedForwardMessageIds: [EngineMessage.Id]? {
+        return self.presentationInterfaceState.interfaceState.forwardMessageIds
+    }
+
     func beginSelection() {
         guard let controller = self.controller else {
             return
         }
-        if controller.immediatelyActivateMultipleSelection {
+        if controller.immediatelyActivateMultipleSelection && !controller.scheduledForwarding {
             let countPanelNode = PeersCountPanelNode(theme: self.presentationData.theme, strings: self.presentationData.strings, action: { [weak self] in
                 guard let self else {
                     return
@@ -1022,9 +1036,13 @@ final class PeerSelectionControllerNode: ASDisplayNode {
                     },
                     getNavigationController: { [weak self] in
                         return self?.controller?.navigationController as? NavigationController
-                    }
+                    },
+                    isTextInputEnabled: !controller.scheduledForwarding
                 )
                 textInputPanelNode.interfaceInteraction = self.interfaceInteraction
+                if controller.scheduledForwarding {
+                    textInputPanelNode.updateSendButtonEnabled(false, animated: false)
+                }
                 textInputPanelNode.sendMessage = { [weak self] mode, messageEffect in
                     guard let strongSelf = self else {
                         return
@@ -1071,6 +1089,10 @@ final class PeerSelectionControllerNode: ASDisplayNode {
             } else if let chatListNode = self.chatListNode {
                 chatListNode.selectionCountChanged = { [weak self] count in
                     if let self {
+                        if let controller = self.controller, controller.scheduledForwarding {
+                            self.textInputPanelNode?.updateSendButtonEnabled(count > 0, animated: true)
+                            controller.updateScheduledForwardingCount(count)
+                        }
                         if let _ = self.controller?.multipleSelectionLimit {
                             self.countPanelNode?.buttonTitle = self.presentationData.strings.Premium_Gift_ContactSelection_Proceed
                         } else {

@@ -15,6 +15,70 @@ import TopMessageReactions
 import ChatMessagePaymentAlertController
 
 extension ChatControllerImpl {
+    func broadcastMessages(messages: [EngineRawMessage]) {
+        guard !messages.isEmpty else {
+            return
+        }
+
+        let _ = self.presentVoiceMessageDiscardAlert(action: { [weak self] in
+            guard let self else {
+                return
+            }
+
+            let strings = self.presentationData.strings
+            let containsUnsupportedMessage = messages.contains { message in
+                message.media.contains { media in
+                    if let poll = media as? TelegramMediaPoll, case .public = poll.publicity {
+                        return true
+                    }
+                    return media is TelegramMediaTodo
+                }
+            }
+            if containsUnsupportedMessage {
+                self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: strings.TelePost_UnsupportedForward, actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]), in: .window(.root))
+                return
+            }
+
+            let sortedMessages = messages.sorted { $0.id < $1.id }
+            let controller = self.context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(
+                context: self.context,
+                updatedPresentationData: self.updatedPresentationData,
+                filter: [.onlyChannels, .onlyBroadcastDestinations, .onlyWriteable, .excludeDisabled, .excludeRecent, .doNotSearchMessages, .displaySearchPeerDetails, .displayChatListRows],
+                hasContactSelector: false,
+                title: strings.TelePost_Broadcast,
+                multipleSelection: true,
+                forwardedMessageIds: sortedMessages.map { $0.id },
+                immediatelyActivateMultipleSelection: true,
+                scheduledForwarding: true
+            ))
+            controller.multiplePeersSelected = { [weak self, weak controller] peers, _, _, _, forwardOptions, _ in
+                guard let self, let controller, !controller.inProgress, !peers.isEmpty else {
+                    return
+                }
+                guard peers.allSatisfy({ canScheduleBroadcastForward(to: $0) }) else {
+                    let strings = self.presentationData.strings
+                    controller.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: strings.Forward_ErrorDisabledForChat, actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]), in: .window(.root))
+                    return
+                }
+
+                let selectedIds = Set(controller.selectedForwardMessageIds ?? [])
+                let forwardAttributes = [ForwardOptionsMessageAttribute(hideNames: forwardOptions?.hideNames == true, hideCaptions: forwardOptions?.hideCaptions == true)]
+                let forwards: [EnqueueMessage] = sortedMessages.compactMap { message in
+                    guard selectedIds.contains(message.id) else {
+                        return nil
+                    }
+                    return .forward(source: message.id, threadId: nil, grouping: .auto, attributes: forwardAttributes, correlationId: nil)
+                }
+                guard !forwards.isEmpty else {
+                    return
+                }
+                self.presentBroadcastSchedule(peerIds: peers.map { $0.id }, messages: forwards, from: controller)
+            }
+            self.chatDisplayNode.dismissInput()
+            self.effectiveNavigationController?.pushViewController(controller)
+        })
+    }
+
     func forwardMessages(messageIds: [EngineMessage.Id], options: ChatInterfaceForwardOptionsState? = nil, resetCurrent: Bool = false) {
         let _ = (self.context.engine.data.get(EngineDataMap(
             messageIds.map(TelegramEngine.EngineData.Item.Messages.Message.init)

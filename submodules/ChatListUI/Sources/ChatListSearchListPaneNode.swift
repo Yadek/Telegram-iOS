@@ -3043,7 +3043,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             let resolvedMessage: Signal<EngineMessage?, NoError>
             if case .savedMessagesChats = location {
                 resolvedMessage = .single(nil)
-            } else if peersFilter.contains(.onlyLocationResults) {
+            } else if peersFilter.contains(.onlyLocationResults) || peersFilter.contains(.onlyBroadcastDestinations) {
                 resolvedMessage = .single(nil)
             } else {
                 resolvedMessage = .single(nil)
@@ -3293,6 +3293,10 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                             if !isGroup {
                                 return false
                             }
+                        }
+
+                        if peersFilter.contains(.onlyBroadcastDestinations) {
+                            return canScheduleBroadcastForward(to: peer)
                         }
 
                         if peersFilter.contains(.onlyChannels) {

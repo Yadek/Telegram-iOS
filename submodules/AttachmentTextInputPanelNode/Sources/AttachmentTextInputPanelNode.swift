@@ -260,6 +260,7 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
     private let presentController: (ViewController) -> Void
     private let presentInGlobalOverlay: (ViewController) -> Void
     private let getNavigationController: () -> NavigationController?
+    private let isTextInputEnabled: Bool
 
     public var textPlaceholderNode: ImmediateTextNode
     private let textInputContainerBackgroundNode: ASImageNode
@@ -419,7 +420,7 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
 
     private var maxCaptionLength: Int32?
 
-    public init(context: AccountContext, presentationInterfaceState: ChatPresentationInterfaceState, glass: Bool = false, isCaption: Bool = false, isAttachment: Bool = false, isScheduledMessages: Bool = false, customEmojiAvailable: Bool, presentController: @escaping (ViewController) -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void, getNavigationController: @escaping () -> NavigationController?, inputPanelBottomSpacing: CGFloat? = nil) {
+    public init(context: AccountContext, presentationInterfaceState: ChatPresentationInterfaceState, glass: Bool = false, isCaption: Bool = false, isAttachment: Bool = false, isScheduledMessages: Bool = false, customEmojiAvailable: Bool, presentController: @escaping (ViewController) -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void, getNavigationController: @escaping () -> NavigationController?, inputPanelBottomSpacing: CGFloat? = nil, isTextInputEnabled: Bool = true) {
         self.context = context
         self.presentationInterfaceState = presentationInterfaceState
         self.glass = glass
@@ -430,6 +431,7 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         self.presentController = presentController
         self.presentInGlobalOverlay = presentInGlobalOverlay
         self.getNavigationController = getNavigationController
+        self.isTextInputEnabled = isTextInputEnabled
 
         self.animationCache = context.animationCache
         self.animationRenderer = context.animationRenderer
@@ -469,6 +471,10 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         self.counterTextNode.textAlignment = .center
 
         super.init()
+        if !isTextInputEnabled {
+            self.inputModeView.isHidden = true
+            self.textInputContainer.view.accessibilityElementsHidden = true
+        }
 
         if !isScheduledMessages {
             self.actionButtons.sendButtonLongPressed = { [weak self] node, gesture in
@@ -858,6 +864,9 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         guard self.isUserInteractionEnabled else {
             return nil
         }
+        if !self.isTextInputEnabled {
+            return self.actionButtons.view.hitTest(self.view.convert(point, to: self.actionButtons.view), with: event)
+        }
         if let aiButton = self.aiButton, aiButton.button.alpha > 0.0 {
             let aiButtonPoint = self.view.convert(point, to: aiButton.button)
             if aiButton.button.bounds.contains(aiButtonPoint) {
@@ -972,7 +981,12 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
             if themeUpdated || !self.initializedPlaceholder {
                 self.initializedPlaceholder = true
 
-                let placeholder = self.isCaption || self.isAttachment ? interfaceState.strings.MediaPicker_AddCaption : interfaceState.strings.Conversation_InputTextPlaceholder
+                let placeholder: String
+                if !self.isTextInputEnabled {
+                    placeholder = interfaceState.strings.Conversation_SendMessage_ScheduleMessage
+                } else {
+                    placeholder = self.isCaption || self.isAttachment ? interfaceState.strings.MediaPicker_AddCaption : interfaceState.strings.Conversation_InputTextPlaceholder
+                }
                 if self.currentPlaceholder != placeholder || themeUpdated {
                     self.currentPlaceholder = placeholder
                     let baseFontSize = max(minInputFontSize, interfaceState.fontSize.baseDisplaySize)
@@ -2394,6 +2408,9 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
     }
 
     public func ensureFocused() {
+        guard self.isTextInputEnabled else {
+            return
+        }
         self.imitateFocus = false
 
         if self.textInputNode == nil {

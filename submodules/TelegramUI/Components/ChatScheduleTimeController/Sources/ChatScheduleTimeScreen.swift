@@ -6,12 +6,14 @@ import SwiftSignalKit
 import TelegramCore
 import ViewControllerComponent
 import TelegramPresentationData
+import PresentationDataUtils
 import TelegramStringFormatting
 import TextFormat
 import AccountContext
 import SheetComponent
 import ButtonComponent
 import PlainButtonComponent
+import MultilineTextComponent
 import BundleIconComponent
 import LottieAnimationComponent
 import GlassBackgroundComponent
@@ -40,6 +42,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
     let suggestedTime: Int32?
     let minimalTime: Int32?
     let silentPosting: Bool
+    let broadcast: ChatScheduleTimeScreen.Broadcast?
     /// The size of the screen the sheet rises in, to keep the header clear of a top corner block it can reach.
     let screenSize: CGSize
     let externalState: ExternalState
@@ -53,6 +56,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         suggestedTime: Int32?,
         minimalTime: Int32?,
         silentPosting: Bool,
+        broadcast: ChatScheduleTimeScreen.Broadcast?,
         screenSize: CGSize,
         externalState: ExternalState,
         dismiss: @escaping () -> Void
@@ -64,13 +68,14 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         self.suggestedTime = suggestedTime
         self.minimalTime = minimalTime
         self.silentPosting = silentPosting
+        self.broadcast = broadcast
         self.screenSize = screenSize
         self.externalState = externalState
         self.dismiss = dismiss
     }
     
     static func ==(lhs: ChatScheduleTimeSheetContentComponent, rhs: ChatScheduleTimeSheetContentComponent) -> Bool {
-        if lhs.screenSize != rhs.screenSize {
+        if lhs.screenSize != rhs.screenSize || (lhs.broadcast != nil) != (rhs.broadcast != nil) {
             return false
         }
         return true
@@ -95,6 +100,8 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         
         private let repeatTitle = ComponentView<Empty>()
         private let repeatValue = ComponentView<Empty>()
+        private let intervalTitle = ComponentView<Empty>()
+        private var intervalField: UITextField?
         
         private var timePicker = ComponentView<Empty>()
         private var repeatPicker = ComponentView<Empty>()
@@ -442,7 +449,55 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
             }
             
             var repeatValueFrame = CGRect()
-            if case .format = component.mode {
+            if component.broadcast != nil {
+                let fieldWidth: CGFloat = 88.0
+                let field: UITextField
+                if let intervalField = self.intervalField {
+                    field = intervalField
+                } else {
+                    field = UITextField()
+                    field.text = "1"
+                    field.font = Font.semibold(17.0)
+                    field.adjustsFontSizeToFitWidth = true
+                    field.minimumFontSize = 12.0
+                    field.textAlignment = .center
+                    field.keyboardType = .asciiCapableNumberPad
+                    field.layer.cornerRadius = 9.0
+                    self.addSubview(field)
+                    self.intervalField = field
+                }
+                field.accessibilityLabel = strings.TelePost_Interval
+                field.keyboardAppearance = environment.theme.overallDarkAppearance ? .dark : .light
+                field.textColor = environment.theme.list.itemAccentColor
+                field.tintColor = environment.theme.list.itemAccentColor
+                field.backgroundColor = environment.theme.list.itemAccentColor.withMultipliedAlpha(0.1)
+
+                let titleSize = self.intervalTitle.update(
+                    transition: transition,
+                    component: AnyComponent(MultilineTextComponent(
+                        text: .plain(NSAttributedString(string: strings.TelePost_Interval, font: Font.regular(17.0), textColor: environment.theme.actionSheet.primaryTextColor)),
+                        maximumNumberOfLines: 2
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: max(1.0, availableSize.width - sideInset * 2.0 - fieldWidth - 12.0), height: availableSize.height)
+                )
+                let rowHeight = max(56.0, titleSize.height + 16.0)
+                transition.setFrame(layer: self.bottomSeparator, frame: CGRect(x: sideInset, y: contentHeight, width: availableSize.width - sideInset * 2.0, height: UIScreenPixel))
+                self.bottomSeparator.backgroundColor = environment.theme.list.itemBlocksSeparatorColor.cgColor
+                if self.bottomSeparator.superlayer == nil {
+                    self.layer.addSublayer(self.bottomSeparator)
+                }
+                if let titleView = self.intervalTitle.view {
+                    if titleView.superview == nil {
+                        self.addSubview(titleView)
+                    }
+                    titleView.isAccessibilityElement = false
+                    transition.setFrame(view: titleView, frame: CGRect(x: sideInset, y: contentHeight + floor((rowHeight - titleSize.height) / 2.0), width: titleSize.width, height: titleSize.height))
+                }
+                repeatValueFrame = CGRect(x: availableSize.width - sideInset - fieldWidth, y: contentHeight + floor((rowHeight - 38.0) / 2.0), width: fieldWidth, height: 38.0)
+                transition.setFrame(view: field, frame: repeatValueFrame)
+                contentHeight += rowHeight + 14.0
+            } else if case .format = component.mode {
                 contentHeight += 8.0
             } else if case .search = component.mode {
                 contentHeight += 8.0
@@ -581,13 +636,32 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                         guard let self, let component = self.component, let controller = self.environment?.controller() as? ChatScheduleTimeScreen else {
                             return
                         }
-                        controller.completion(
-                            ChatScheduleTimeScreen.Result(
-                                time: Int32(self.date?.timeIntervalSince1970 ?? 0),
+                        let time = Int32(self.date?.timeIntervalSince1970 ?? 0)
+                        if let broadcast = component.broadcast {
+                            self.intervalField?.resignFirstResponder()
+                            let minutes = Int64(self.intervalField?.text ?? "")
+                            let error: String?
+                            if let minutes, minutes > 0 {
+                                error = broadcast.submitSchedule(time, minutes, self.isSilentPosting) ? nil : strings.TelePost_InvalidSchedule
+                            } else {
+                                error = strings.TelePost_InvalidInterval
+                            }
+                            if let error {
+                                controller.present(textAlertController(
+                                    context: component.context,
+                                    title: nil,
+                                    text: error,
+                                    actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]
+                                ), in: .window(.root))
+                                return
+                            }
+                        } else {
+                            controller.completion(ChatScheduleTimeScreen.Result(
+                                time: time,
                                 repeatPeriod: self.repeatPeriod,
                                 silentPosting: self.isSilentPosting
-                            )
-                        )
+                            ))
+                        }
                         component.dismiss()
                     }
                 )),
@@ -970,6 +1044,7 @@ private final class ChatScheduleTimeScreenComponent: Component {
     let suggestedTime: Int32?
     let minimalTime: Int32?
     let silentPosting: Bool
+    let broadcast: ChatScheduleTimeScreen.Broadcast?
     
     init(
         context: AccountContext,
@@ -978,7 +1053,8 @@ private final class ChatScheduleTimeScreenComponent: Component {
         currentRepeatPeriod: Int32?,
         suggestedTime: Int32?,
         minimalTime: Int32?,
-        silentPosting: Bool
+        silentPosting: Bool,
+        broadcast: ChatScheduleTimeScreen.Broadcast?
     ) {
         self.context = context
         self.mode = mode
@@ -987,6 +1063,7 @@ private final class ChatScheduleTimeScreenComponent: Component {
         self.suggestedTime = suggestedTime
         self.minimalTime = minimalTime
         self.silentPosting = silentPosting
+        self.broadcast = broadcast
     }
     
     static func ==(lhs: ChatScheduleTimeScreenComponent, rhs: ChatScheduleTimeScreenComponent) -> Bool {
@@ -1005,7 +1082,7 @@ private final class ChatScheduleTimeScreenComponent: Component {
         if lhs.minimalTime != rhs.minimalTime {
             return false
         }
-        if lhs.silentPosting != rhs.silentPosting {
+        if lhs.silentPosting != rhs.silentPosting || (lhs.broadcast != nil) != (rhs.broadcast != nil) {
             return false
         }
         return true
@@ -1052,6 +1129,12 @@ private final class ChatScheduleTimeScreenComponent: Component {
                     })
                 }
             )
+            let sheetSize: CGSize
+            if component.broadcast != nil && environment.inputHeight > 0.0 {
+                sheetSize = CGSize(width: availableSize.width, height: max(1.0, availableSize.height - environment.inputHeight))
+            } else {
+                sheetSize = availableSize
+            }
             let _ = self.sheet.update(
                 transition: transition,
                 component: AnyComponent(SheetComponent(
@@ -1063,6 +1146,7 @@ private final class ChatScheduleTimeScreenComponent: Component {
                         suggestedTime: component.suggestedTime,
                         minimalTime: component.minimalTime,
                         silentPosting: component.silentPosting,
+                        broadcast: component.broadcast,
                         screenSize: availableSize,
                         externalState: self.contentExternalState,
                         dismiss: { [weak self] in
@@ -1086,13 +1170,13 @@ private final class ChatScheduleTimeScreenComponent: Component {
                     environment
                     sheetEnvironment
                 },
-                containerSize: availableSize
+                containerSize: sheetSize
             )
             if let sheetView = self.sheet.view {
                 if sheetView.superview == nil {
                     self.addSubview(sheetView)
                 }
-                transition.setFrame(view: sheetView, frame: CGRect(origin: CGPoint(), size: availableSize))
+                transition.setFrame(view: sheetView, frame: CGRect(origin: CGPoint(), size: sheetSize))
             }
             
             if let controller = environment.controller(), !controller.automaticallyControlPresentationContextLayout {
@@ -1139,6 +1223,14 @@ public class ChatScheduleTimeScreen: ViewControllerComponentContainer {
         case search
     }
     
+    public struct Broadcast {
+        fileprivate let submitSchedule: (Int32, Int64, Bool) -> Bool
+
+        public init(submitSchedule: @escaping (Int32, Int64, Bool) -> Bool) {
+            self.submitSchedule = submitSchedule
+        }
+    }
+
     public struct Result {
         public let time: Int32
         public let repeatPeriod: Int32?
@@ -1162,7 +1254,8 @@ public class ChatScheduleTimeScreen: ViewControllerComponentContainer {
         minimalTime: Int32? = nil,
         silentPosting: Bool = false,
         isDark: Bool,
-        completion: @escaping (Result) -> Void
+        broadcast: Broadcast? = nil,
+        completion: @escaping (Result) -> Void = { _ in }
     ) {
         self.completion = completion
         
@@ -1173,7 +1266,8 @@ public class ChatScheduleTimeScreen: ViewControllerComponentContainer {
             currentRepeatPeriod: currentRepeatPeriod,
             suggestedTime: suggestedTime,
             minimalTime: minimalTime,
-            silentPosting: silentPosting
+            silentPosting: silentPosting,
+            broadcast: broadcast
         ), navigationBarAppearance: .none, theme: isDark ? .dark : .default)
         
         self.statusBar.statusBarStyle = .Ignore
