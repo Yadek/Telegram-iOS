@@ -343,7 +343,7 @@ alternate_icon_folders = [
     "PremiumTurbo",
 ]
 
-composer_icon_folders = ["Telegram"]
+composer_icon_folders = ["TelePost"]
 
 [
     filegroup(
@@ -643,7 +643,7 @@ plist_fragment(
     template =
     """
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>TelePost</string>
     """
 )
 
@@ -1803,11 +1803,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>TelePost</string>
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>TelePost</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -1963,10 +1963,6 @@ plist_fragment(
             </array>
             <key>UTTypeDescription</key>
             <string>Telegram iOS Color Theme File</string>
-            <key>UTTypeIconFiles</key>
-            <array>
-                <string>BlueIcon@3x.png</string>
-            </array>
             <key>UTTypeIdentifier</key>
             <string>org.telegram.Telegram-iOS.theme</string>
             <key>UTTypeTagSpecification</key>
@@ -2050,9 +2046,6 @@ ios_application(
         ":UrlTypesInfoPlist",
     ],
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
-    alternate_icons = [
-        ":{}".format(name) for name in alternate_icon_folders
-    ],
     resources = [
         ":LaunchScreen",
         #":DefaultAppIcon",
