@@ -4,6 +4,8 @@
 
 Зафиксированная база `4334a025cf` задаёт Telegram 13.5, macOS 27, Xcode 27.1 и Bazel 9.2.0 в `versions.json`. На Mac проверены macOS 27.0.1, arm64, 8 ГиБ ОЗУ, Xcode 27.2 (27B52) и iOS SDK 27.2. `xcodebuild -checkFirstLaunchStatus` завершился успешно. После скачивания исходников оставалось около 50 ГиБ. Перед полной сборкой проверьте свободное место через `df -h .`.
 
+Для компиляции шейдеров Telegram требуется отдельный компонент Xcode Metal Toolchain. При ошибке `cannot execute tool 'metal' due to missing Metal Toolchain` установите его через `xcodebuild -downloadComponent MetalToolchain` и проверьте `xcrun metal --version`.
+
 В корне форка выполните команды ниже. Относительный URL tgcalls из `.gitmodules` иначе разрешается относительно форка. Команда задаёт официальный URL в локальном `.git/config`.
 
 ```sh
@@ -39,14 +41,25 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
 
 На другом Mac можно опустить `--bazel`, чтобы `Make.py` скачал версию из `versions.json` и сверил контрольную сумму. Для Xcode, совпадающего с `versions.json`, опустите `--overrideXcodeVersion`. `--xcodeManagedCodesigning` генерирует проект без расширений. Шаблон отключает iCloud и Siri. Основное приложение объявляет App Groups с `group.<bundle-id>`. Проверить совместимую provisioning profile и доступ команды к требуемым entitlements нужно на этапе подписи.
 
+На этом Mac генерация с локальной конфигурацией завершилась успешно. Файл проекта — `Telegram/Telegram.xcodeproj/project.pbxproj`, лог — `~/Library/Logs/TelePost/generate-device.log`.
+
 В Xcode откройте `Telegram/Telegram.xcodeproj`. Выберите схему `Telegram`, Team и физический iPhone. Разрешите Xcode зарегистрировать идентификатор приложения и создать профиль при запросе. Проверены один действительный сертификат Apple Development, сопряжённый iPhone 15 Pro и включённый Developer Mode. Доступ команды к provisioning и полноценная подпись пока не подтверждены. При необходимости авторизуйтесь в Xcode → Settings → Accounts и выберите Apple Developer Team с правами на подпись для iPhone.
+
+Команда для Debug-сборки из терминала использует UDID из `xcrun devicectl list devices` и ограничивает параллелизм Xcode двумя задачами. Перед CLI-сборкой закройте автоматически открытый проект в графическом Xcode. На Mac с 8 ГиБ его параллельная индексация создала сильную нагрузку на swap.
+
+```sh
+xcodebuild -project Telegram/Telegram.xcodeproj -scheme Telegram -configuration Debug \
+  -destination 'platform=iOS,id=<UDID>' \
+  -derivedDataPath "$HOME/Library/Caches/TelePost/DerivedData" -jobs 2 \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration COMPILER_INDEX_STORE_ENABLE=NO build
+```
 
 На устройстве можно установить подписанную `.app` через Run в Xcode или через `xcrun devicectl`:
 
 ```sh
 xcrun devicectl list devices
-xcrun devicectl device install app --device <UDID> <путь-к-TelePost.app>
+xcrun devicectl device install app --device <UDID> <путь-к-Telegram.app>
 xcrun devicectl device process launch --device <UDID> <bundle-id>
 ```
 
-Перед запуском проверьте Bundle ID готового артефакта через `plutil -extract CFBundleIdentifier raw <путь-к-TelePost.app>/Info.plist` и entitlements через `codesign -d --entitlements :- <путь-к-TelePost.app>`. Оставьте устройство разблокированным во время первой установки. Войдите в Telegram на iPhone и используйте только согласованные тестовые каналы. Сценарии и записи фактических проверок приведены в [TESTS.md](TESTS.md).
+Внутреннее имя продукта Xcode — `Telegram.app`. На устройстве отображается имя TelePost. Перед запуском проверьте Bundle ID готового артефакта через `plutil -extract CFBundleIdentifier raw <путь-к-Telegram.app>/Info.plist` и entitlements через `codesign -d --entitlements :- <путь-к-Telegram.app>`. Оставьте устройство разблокированным во время первой установки. Войдите в Telegram на iPhone и используйте только согласованные тестовые каналы. Сценарии и записи фактических проверок приведены в [TESTS.md](TESTS.md).
