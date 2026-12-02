@@ -69,3 +69,6 @@ xcrun devicectl device process launch --device <UDID> <bundle-id>
 Установка через `devicectl` прошла успешно. В инвентаре iPhone 15 Pro видны TelePost и официальный Telegram. При первой попытке запуска iOS отклонила запрос с `CoreDeviceError 10002` и причиной `Security`. Откройте TelePost на iPhone. Если iOS просит доверять профилю, откройте «Настройки» → «Основные» → «VPN и управление устройством» и подтвердите доверие своему сертификату разработчика. [Документация Apple](https://developer.apple.com/library/archive/documentation/Xcode/Conceptual/RN-Xcode-Archive/Chapters/xc7_release_notes.html)
 
 После запуска войдите в Telegram на iPhone и используйте согласованные тестовые каналы. Сценарии и записи фактических проверок приведены в [TESTS.md](TESTS.md).
+
+
+Профиль этой локальной сборки действует до 9 декабря 2026 года, 20:14 UTC. После истечения срока создайте свежий профиль через Xcode и соберите TelePost с тем же Bundle ID.
