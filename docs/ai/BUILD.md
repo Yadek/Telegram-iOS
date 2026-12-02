@@ -21,7 +21,7 @@ git submodule foreach --recursive --quiet 'test -z "$(git status --porcelain)"'
 
 На этом Mac подготовлен `~/Library/Application Support/TelePost/development.json` с правами `0600`, отдельными Bundle ID и URL scheme и Team ID локального сертификата Apple Development. Заполните строковые поля `api_id` и `api_hash` собственными значениями из [Telegram API development tools](https://my.telegram.org/apps). Для другого Mac возьмите `build-system/template_minimal_development_configuration.json`, скопируйте его за пределы репозитория и укажите свой Team ID, отдельные Bundle ID и URL scheme. Инструкции Telegram требуют собственный `api_id`. [Telegram API Terms](https://core.telegram.org/api/terms)
 
-Имя TelePost, отдельная иконка и пояснение в первом экране входа отличают сборку от официального клиента. Разные Bundle ID и группы приложения позволяют установить обе версии одновременно. Конфигурация, сгенерированный `build-input`, логи и файлы подписи остаются локальными.
+Имя TelePost, отдельная иконка и пояснение в первом экране входа отличают сборку от официального клиента. Разные Bundle ID и группы приложения позволяют установить обе версии одновременно. iOS регистрирует за TelePost указанный в конфигурации URL scheme, поэтому системные ссылки `tg://` остаются за официальным клиентом. Конфигурация, сгенерированный `build-input`, логи и файлы подписи остаются локальными.
 
 ## Генерация и подпись
 
