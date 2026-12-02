@@ -18,11 +18,12 @@ git fetch upstream master
 git switch feature/multi-forward
 git merge upstream/master
 git submodule sync --recursive
+git config --local submodule.submodules/TgVoipWebrtc/tgcalls.url https://github.com/TelegramMessenger/tgcalls.git
 git submodule update --init --recursive --jobs 2
 git push origin feature/multi-forward
 ```
 
-Команда для submodules предполагает настройку официальных URL из [BUILD.md](docs/ai/BUILD.md). После обновления проверьте `versions.json`, карту компонентов и сценарии штатной пересылки и рассылки. Если подписанная сборка нужна на уже настроенном iPhone, сохраните прежний Bundle ID форка.
+После обновления проверьте `versions.json`, карту компонентов и сценарии штатной пересылки и рассылки. Если подписанная сборка нужна на уже настроенном iPhone, сохраните прежний Bundle ID форка.
 
 ---
 
