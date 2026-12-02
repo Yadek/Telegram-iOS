@@ -54,6 +54,8 @@ xcodebuild -project Telegram/Telegram.xcodeproj -scheme Telegram -configuration 
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration COMPILER_INDEX_STORE_ENABLE=NO build
 ```
 
+На этом Mac Debug-сборка для физического iPhone завершилась с `BUILD SUCCEEDED`. Проверены платформа iOS, архитектура arm64, подпись, entitlements, соответствие сертификата встроенному профилю и разрешение профиля на iPhone. Подписанный артефакт доступен в `~/Library/Application Support/TelePost/Build/TelePost.app`. Лог — `~/Library/Logs/TelePost/device-build.log`.
+
 На устройстве можно установить подписанную `.app` через Run в Xcode или через `xcrun devicectl`:
 
 ```sh
@@ -62,4 +64,8 @@ xcrun devicectl device install app --device <UDID> <путь-к-Telegram.app>
 xcrun devicectl device process launch --device <UDID> <bundle-id>
 ```
 
-Внутреннее имя продукта Xcode — `Telegram.app`. На устройстве отображается имя TelePost. Перед запуском проверьте Bundle ID готового артефакта через `plutil -extract CFBundleIdentifier raw <путь-к-Telegram.app>/Info.plist` и entitlements через `codesign -d --entitlements :- <путь-к-Telegram.app>`. Оставьте устройство разблокированным во время первой установки. Войдите в Telegram на iPhone и используйте только согласованные тестовые каналы. Сценарии и записи фактических проверок приведены в [TESTS.md](TESTS.md).
+Внутреннее имя продукта Xcode — `Telegram.app`. На устройстве отображается имя TelePost. Перед запуском проверьте Bundle ID через `plutil -extract CFBundleIdentifier raw <путь-к-Telegram.app>/Info.plist` и entitlements через `codesign -d --entitlements :- <путь-к-Telegram.app>`. Оставьте устройство разблокированным во время первой установки.
+
+Установка через `devicectl` прошла успешно. В инвентаре iPhone 15 Pro видны TelePost и официальный Telegram. При первой попытке запуска iOS отклонила запрос с `CoreDeviceError 10002` и причиной `Security`. Откройте TelePost на iPhone. Если iOS просит доверять профилю, откройте «Настройки» → «Основные» → «VPN и управление устройством» и подтвердите доверие своему сертификату разработчика. [Документация Apple](https://developer.apple.com/library/archive/documentation/Xcode/Conceptual/RN-Xcode-Archive/Chapters/xc7_release_notes.html)
+
+После запуска войдите в Telegram на iPhone и используйте согласованные тестовые каналы. Сценарии и записи фактических проверок приведены в [TESTS.md](TESTS.md).
