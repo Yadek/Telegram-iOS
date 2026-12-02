@@ -488,11 +488,16 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                     self.layer.addSublayer(self.bottomSeparator)
                 }
                 if let titleView = self.intervalTitle.view {
+                    let origin = CGPoint(x: sideInset, y: contentHeight + floor((rowHeight - titleSize.height) / 2.0))
+                    titleView.bounds = CGRect(origin: .zero, size: titleSize)
                     if titleView.superview == nil {
+                        titleView.layer.anchorPoint = .zero
+                        titleView.layer.position = origin
+                        titleView.isAccessibilityElement = false
                         self.addSubview(titleView)
+                    } else {
+                        transition.setPosition(view: titleView, position: origin)
                     }
-                    titleView.isAccessibilityElement = false
-                    transition.setFrame(view: titleView, frame: CGRect(x: sideInset, y: contentHeight + floor((rowHeight - titleSize.height) / 2.0), width: titleSize.width, height: titleSize.height))
                 }
                 repeatValueFrame = CGRect(x: availableSize.width - sideInset - fieldWidth, y: contentHeight + floor((rowHeight - 38.0) / 2.0), width: fieldWidth, height: 38.0)
                 transition.setFrame(view: field, frame: repeatValueFrame)
