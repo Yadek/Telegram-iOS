@@ -194,7 +194,9 @@ public func scheduleBroadcastForward(
             return .unconfirmed(scheduled: min(count, request.ids.count), expected: request.ids.count)
         }
         |> `catch` { error -> Signal<BroadcastForwardResult, NoError> in
-            let code = error.errorDescription
+            guard let code = error.errorDescription else {
+                return .single(unconfirmed)
+            }
             for prefix in ["FLOOD_WAIT_", "FLOOD_PREMIUM_WAIT_", "SLOWMODE_WAIT_"] where code.hasPrefix(prefix) {
                 if let seconds = Int32(code.dropFirst(prefix.count)), seconds > 0 {
                     let uptime = ProcessInfo.processInfo.systemUptime
