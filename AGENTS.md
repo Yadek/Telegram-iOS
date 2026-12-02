@@ -3,6 +3,15 @@
 Guidance for coding agents working in this repository. The project guide is [`CLAUDE.md`](CLAUDE.md): how to build,
 which simulators to use, how to drive them (XcodeBuildMCP) and the invariants of each subsystem. Read it first.
 
+## TelePost
+
+1. Прочитайте [HANDOFF.md](docs/ai/HANDOFF.md), [PROGRESS.md](docs/ai/PROGRESS.md) и [PLAN.md](docs/ai/PLAN.md).
+2. Проверьте ветку, `git status --short --branch` и `git log -5 --oneline`.
+3. Возьмите ближайшую незавершённую задачу по ID. Используйте [CODE_MAP.md](docs/ai/CODE_MAP.md) и открывайте файлы, которые относятся к ней.
+4. После значимого этапа обновите статус, результаты проверок и HANDOFF.md. Храните длинные логи вне репозитория.
+
+[PROJECT.md](docs/ai/PROJECT.md) задаёт объём работ. Для сборки форка используйте [BUILD.md](docs/ai/BUILD.md) и личную локальную конфигурацию. Реальные тесты проводите только в согласованных каналах. Храните секреты вне Git и отчётов. Используйте одну тяжёлую сборку на Mac с 8 ГБ памяти.
+
 ## Visual features and animations: judge them from recorded frames
 
 A green build and passing unit tests say nothing about how a change looks or moves. For any visual change, and always

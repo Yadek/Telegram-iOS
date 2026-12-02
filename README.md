@@ -1,3 +1,31 @@
+# TelePost
+
+TelePost — неофициальный форк Telegram для iOS с последовательной отложенной пересылкой в каналы.
+
+Удерживайте пост, выберите **Рассылка**, отметьте каналы и удерживайте кнопку отправки. Через **Отправить позже** задайте время первой публикации и интервал в минутах. После подтверждения Telegram размещает посты в серверном расписании каналов.
+
+- [Сборка, подпись и установка на iPhone](docs/ai/BUILD.md)
+- [Компоненты рассылки](docs/ai/CODE_MAP.md)
+- [Фактические проверки и сценарии на iPhone](docs/ai/TESTS.md)
+- [Продолжение работы](docs/ai/HANDOFF.md)
+
+## Обновление форка
+
+Убедитесь, что локальная рабочая копия чистая. Получите изменения оригинального репозитория и влейте их в ветку функции, сохранив опубликованные коммиты.
+
+```sh
+git fetch upstream master
+git switch feature/multi-forward
+git merge upstream/master
+git submodule sync --recursive
+git submodule update --init --recursive --jobs 2
+git push origin feature/multi-forward
+```
+
+Команда для submodules предполагает настройку официальных URL из [BUILD.md](docs/ai/BUILD.md). После обновления проверьте `versions.json`, карту компонентов и сценарии штатной пересылки и рассылки. Если подписанная сборка нужна на уже настроенном iPhone, сохраните прежний Bundle ID форка.
+
+---
+
 # Telegram iOS Source Code Compilation Guide
 
 We welcome all developers to use our API and source code to create applications on our platform.
