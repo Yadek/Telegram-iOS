@@ -12,3 +12,5 @@
 | Сетевые механизмы стандартной пересылки | `submodules/TelegramCore/Sources/State/PendingMessageManager.swift`, `Api.functions.messages.forwardMessages` |
 | Проверка прав канала | `submodules/TelegramCore/Sources/ApiUtils/TelegramChannel.swift`, `hasPermission(.sendSomething)` |
 | Строки рассылки | `submodules/TelegramPresentationData/Sources/TelePostStrings.swift` |
+
+| Индикатор расписания в списке чатов | `submodules/ChatListUI/Sources/Node/ChatListItem.swift`, `ScheduledChannelIndicator.swift` рядом |

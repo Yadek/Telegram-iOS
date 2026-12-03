@@ -1270,6 +1270,22 @@ private final class ChatListMediaPreviewNode: ASDisplayNode {
 private let telegramCodeRegex = try? NSRegularExpression(pattern: "(?<=: )\\b\\d{5,8}\\b(?=\\.)", options: [])
 private let loginCodeRegex = try? NSRegularExpression(pattern: "\\b\\d{5,8}\\b", options: [])
 
+private func scheduledIndicatorPeerId(_ item: ChatListItem) -> EnginePeer.Id? {
+    guard case .chatList = item.index,
+          item.peerSelection == nil,
+          case let .peer(peerData) = item.content,
+          peerData.promoInfo == nil,
+          peerData.customMessageListData == nil,
+          !peerData.displayAsMessage,
+          peerData.threadInfo == nil,
+          !peerData.messages.isEmpty,
+          let peer = peerData.peer.chatMainPeer,
+          canScheduleBroadcastForward(to: peer) else {
+        return nil
+    }
+    return peer.id
+}
+
 public class ChatListItemNode: ItemListRevealOptionsItemNode {
     final class TopicItemNode: ASDisplayNode {
         let topicTitleNode: TextNode
@@ -1661,6 +1677,11 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
     
     private var hierarchyTrackingLayer: HierarchyTrackingLayer?
     private var cachedDataDisposable = MetaDisposable()
+    private var scheduledIndicatorDisposable = MetaDisposable()
+    private var scheduledIndicatorPeer: EnginePeer.Id?
+    private var scheduledIndicatorAccount: ObjectIdentifier?
+    private var hasScheduledPost = false
+    private var scheduledIndicatorNode: ASDisplayNode?
     
     private var currentTextLeftCutout: CGFloat = 0.0
     private var currentMediaPreviewSpecs: [ContentImageSpec] = []
@@ -1761,6 +1782,9 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     }
                     if peerData.hasUnseenReactions {
                         result += "\n\(item.presentationData.strings.VoiceOver_ChatList_UnreadReactions)"
+                    }
+                    if self.hasScheduledPost {
+                        result += "\n\(item.presentationData.strings.TelePost_HasScheduledPost)"
                     }
                     if self.accessibilityIsPinned {
                         result += "\n\(item.presentationData.strings.VoiceOver_ChatList_Pinned)"
@@ -1882,6 +1906,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
     private var visibilityStatus: Bool = false {
         didSet {
             if self.visibilityStatus != oldValue {
+                self.updateScheduledIndicatorSubscription()
                 if self.visibilityStatus {
                     self.avatarVideoNode?.resetPlayback()
                 }
@@ -2089,6 +2114,36 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
 
     deinit {
         self.cachedDataDisposable.dispose()
+        self.scheduledIndicatorDisposable.dispose()
+    }
+
+    private func updateScheduledIndicatorSubscription() {
+        let eligiblePeer = self.item.flatMap(scheduledIndicatorPeerId)
+        let accountId = self.item.map { ObjectIdentifier($0.context.account) }
+        guard self.visibilityStatus, let item = self.item, let peerId = eligiblePeer, let accountId else {
+            self.scheduledIndicatorDisposable.set(nil)
+            self.scheduledIndicatorPeer = nil
+            self.scheduledIndicatorAccount = nil
+            self.hasScheduledPost = false
+            self.scheduledIndicatorNode?.isHidden = true
+            return
+        }
+        guard self.scheduledIndicatorPeer != peerId || self.scheduledIndicatorAccount != accountId else {
+            return
+        }
+        self.scheduledIndicatorPeer = peerId
+        self.scheduledIndicatorAccount = accountId
+        self.hasScheduledPost = false
+        self.scheduledIndicatorNode?.isHidden = true
+        self.scheduledIndicatorDisposable.set((ScheduledChannelIndicator.signal(account: item.context.account, peerId: peerId)
+        |> deliverOnMainQueue).start(next: { [weak self] hasScheduledPost in
+            guard let self, self.scheduledIndicatorPeer == peerId, self.scheduledIndicatorAccount == accountId else {
+                return
+            }
+            self.hasScheduledPost = hasScheduledPost
+            self.scheduledIndicatorNode?.isHidden = !hasScheduledPost || self.item?.editing == true
+            self.view.accessibilityLabel = self.accessibilityLabel
+        }))
     }
     
     override public func secondaryAction(at point: CGPoint) {
@@ -2101,6 +2156,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
     func setupItem(item: ChatListItem, synchronousLoads: Bool) {
         let previousItem = self.item
         self.item = item
+        self.updateScheduledIndicatorSubscription()
         
         var storyState: ChatListItemContent.StoryState?
         if case let .peer(peerData) = item.content {
@@ -3879,6 +3935,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                 currentHiddenIconImage = PresentationResourcesChatList.hiddenIcon(item.presentationData.theme)
             }
             
+            let scheduledIndicatorWidth: CGFloat = scheduledIndicatorPeerId(item) != nil && !dateText.isEmpty ? 11.0 : 0.0
             var statusWidth: CGFloat
             if case .none = statusState {
                 statusWidth = 0.0
@@ -3895,6 +3952,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                 statusWidth += dateIconImage.size.width + 4.0
             }
             
+            statusWidth += scheduledIndicatorWidth
+
             var titleIconsWidth: CGFloat = 0.0
             if let currentHiddenIconImage = currentHiddenIconImage {
                 if titleIconsWidth.isZero {
@@ -5032,8 +5091,27 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     }
                     
                     transition.updateFrame(node: strongSelf.dateNode, frame: dateFrame)
-                    
-                    var statusOffset: CGFloat = 0.0
+
+                    if scheduledIndicatorWidth > 0.0 {
+                        let dot: ASDisplayNode
+                        if let current = strongSelf.scheduledIndicatorNode {
+                            dot = current
+                        } else {
+                            dot = ASDisplayNode()
+                            dot.isLayerBacked = true
+                            dot.cornerRadius = 2.5
+                            dot.isHidden = true
+                            strongSelf.scheduledIndicatorNode = dot
+                            strongSelf.mainContentContainerNode.addSubnode(dot)
+                        }
+                        dot.backgroundColor = item.presentationData.theme.list.itemAccentColor
+                        dot.isHidden = !strongSelf.hasScheduledPost || item.editing || !strongSelf.visibilityStatus
+                        transition.updateFrame(node: dot, frame: CGRect(x: dateFrame.minX - 10.0, y: floorToScreenPixels(dateFrame.midY - 2.5), width: 5.0, height: 5.0))
+                    } else {
+                        strongSelf.scheduledIndicatorNode?.isHidden = true
+                    }
+
+                    var statusOffset: CGFloat = scheduledIndicatorWidth
                     if let dateIconImage {
                         statusOffset += 2.0 + dateIconImage.size.width + 4.0
                         
@@ -5049,7 +5127,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         
                         var dateStatusX: CGFloat = contentRect.origin.x
                         dateStatusX += contentRect.size.width
-                        dateStatusX += -dateLayout.size.width - 4.0 - dateIconImage.size.width
+                        dateStatusX += -dateLayout.size.width - 4.0 - dateIconImage.size.width - scheduledIndicatorWidth
                         
                         var dateStatusY: CGFloat = contentRect.origin.y + 2.0 + UIScreenPixel
                         dateStatusY += -UIScreenPixel + floor((dateLayout.size.height - dateIconImage.size.height) / 2.0)

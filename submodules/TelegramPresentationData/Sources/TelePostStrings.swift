@@ -61,4 +61,8 @@ public extension PresentationStrings {
     var TelePost_BroadcastRetry: String {
         return self.telePostUsesRussian ? "Повторить" : "Retry"
     }
+
+    var TelePost_HasScheduledPost: String {
+        return self.telePostUsesRussian ? "Есть отложенная публикация" : "Has a scheduled post"
+    }
 }
