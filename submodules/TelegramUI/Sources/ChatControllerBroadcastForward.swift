@@ -34,35 +34,44 @@ extension ChatControllerImpl {
         intervalMinutes: Int64,
         silentPosting: Bool,
         from controller: ViewController
-    ) -> Bool {
+    ) -> (() -> Void)? {
         guard let selector = controller as? PeerSelectionController else {
-            return false
+            return nil
         }
         if selector.inProgress {
-            return true
+            return nil
         }
         var seen = Set<EnginePeer.Id>()
         let uniquePeerIds = peerIds.filter { seen.insert($0).inserted }
         let now = max(self.context.account.network.globalTime, Date().timeIntervalSince1970)
         guard !messages.isEmpty,
               let dates = BroadcastSchedule.timestamps(peerCount: uniquePeerIds.count, startTime: startTime, intervalMinutes: intervalMinutes, now: now) else {
-            return false
+            return nil
         }
 
         let destinations = zip(uniquePeerIds.shuffled(), dates).map { peerId, time in
             BroadcastForwardDestination(peerId: peerId, time: time, messageCount: messages.count)
         }
         selector.inProgress = true
-        // Removing the selector leaves the picker as the top controller for its own dismissal animation.
-        selector.dismiss()
-        self.runBroadcastSchedule(
-            destinations: destinations,
-            messages: messages,
-            silentPosting: silentPosting,
-            state: BroadcastBatchState(results: Array(repeating: nil, count: destinations.count)),
-            indices: Array(destinations.indices)
-        )
-        return true
+        return { [weak self, weak selector] in
+            guard let self, let selector else {
+                return
+            }
+            if let navigationController = selector.navigationController as? NavigationController {
+                let controllers = navigationController.viewControllers.filter { $0 !== selector }
+                navigationController.setViewControllers(controllers, animated: true, completion: {
+                    self.runBroadcastSchedule(
+                        destinations: destinations,
+                        messages: messages,
+                        silentPosting: silentPosting,
+                        state: BroadcastBatchState(results: Array(repeating: nil, count: destinations.count)),
+                        indices: Array(destinations.indices)
+                    )
+                })
+            } else {
+                selector.inProgress = false
+            }
+        }
     }
 
     private func runBroadcastSchedule(

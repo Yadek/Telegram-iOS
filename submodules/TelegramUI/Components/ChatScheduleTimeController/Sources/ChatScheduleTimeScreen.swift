@@ -46,7 +46,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
     /// The size of the screen the sheet rises in, to keep the header clear of a top corner block it can reach.
     let screenSize: CGSize
     let externalState: ExternalState
-    let dismiss: () -> Void
+    let dismiss: ((() -> Void)?) -> Void
     
     init(
         context: AccountContext,
@@ -59,7 +59,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         broadcast: ChatScheduleTimeScreen.Broadcast?,
         screenSize: CGSize,
         externalState: ExternalState,
-        dismiss: @escaping () -> Void
+        dismiss: @escaping ((() -> Void)?) -> Void
     ) {
         self.context = context
         self.mode = mode
@@ -642,12 +642,14 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                             return
                         }
                         let time = Int32(self.date?.timeIntervalSince1970 ?? 0)
+                        var afterDismiss: (() -> Void)?
                         if let broadcast = component.broadcast {
                             self.intervalField?.resignFirstResponder()
                             let minutes = Int64(self.intervalField?.text ?? "")
                             let error: String?
                             if let minutes, minutes > 0 {
-                                error = broadcast.submitSchedule(time, minutes, self.isSilentPosting) ? nil : strings.TelePost_InvalidSchedule
+                                afterDismiss = broadcast.prepareSchedule(time, minutes, self.isSilentPosting)
+                                error = afterDismiss == nil ? strings.TelePost_InvalidSchedule : nil
                             } else {
                                 error = strings.TelePost_InvalidInterval
                             }
@@ -667,7 +669,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                                 silentPosting: self.isSilentPosting
                             ))
                         }
-                        component.dismiss()
+                        component.dismiss(afterDismiss)
                     }
                 )),
                 environment: {},
@@ -716,7 +718,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                                     silentPosting: false
                                 )
                             )
-                            component.dismiss()
+                            component.dismiss(nil)
                         }
                     )),
                     environment: {},
@@ -758,7 +760,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                                     silentPosting: self.isSilentPosting
                                 )
                             )
-                            component.dismiss()
+                            component.dismiss(nil)
                         }
                     )),
                     environment: {},
@@ -949,7 +951,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                             guard let self, let component = self.component else {
                                 return
                             }
-                            component.dismiss()
+                            component.dismiss(nil)
                         }
                     )
                 ),
@@ -1154,13 +1156,15 @@ private final class ChatScheduleTimeScreenComponent: Component {
                         broadcast: component.broadcast,
                         screenSize: availableSize,
                         externalState: self.contentExternalState,
-                        dismiss: { [weak self] in
+                        dismiss: { [weak self] completion in
                             guard let self else {
                                 return
                             }
                             self.sheetAnimateOut.invoke(Action { _ in
                                 if let controller = environment.controller() {
-                                    controller.dismiss(completion: nil)
+                                    controller.dismiss(completion: completion)
+                                } else {
+                                    completion?()
                                 }
                             })
                         }
@@ -1229,10 +1233,10 @@ public class ChatScheduleTimeScreen: ViewControllerComponentContainer {
     }
     
     public struct Broadcast {
-        fileprivate let submitSchedule: (Int32, Int64, Bool) -> Bool
+        fileprivate let prepareSchedule: (Int32, Int64, Bool) -> (() -> Void)?
 
-        public init(submitSchedule: @escaping (Int32, Int64, Bool) -> Bool) {
-            self.submitSchedule = submitSchedule
+        public init(prepareSchedule: @escaping (Int32, Int64, Bool) -> (() -> Void)?) {
+            self.prepareSchedule = prepareSchedule
         }
     }
 

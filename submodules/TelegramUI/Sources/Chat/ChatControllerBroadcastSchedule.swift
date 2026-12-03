@@ -17,9 +17,9 @@ extension ChatControllerImpl {
             currentTime: firstMinute,
             minimalTime: Int32(now + 30.0),
             isDark: false,
-            broadcast: .init(submitSchedule: { [weak self, weak controller] time, intervalMinutes, silentPosting in
+            broadcast: .init(prepareSchedule: { [weak self, weak controller] time, intervalMinutes, silentPosting in
                 guard let self, let controller else {
-                    return false
+                    return nil
                 }
                 return self.commitBroadcastSchedule(peerIds: peerIds, messages: messages, startTime: time, intervalMinutes: intervalMinutes, silentPosting: silentPosting, from: controller)
             })
